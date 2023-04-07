@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/byrnedo/pjson/pjson.go (88.0%)</option>
+				<option value="file0">github.com/byrnedo/pjson/pjson.go (87.0%)</option>
 				
 				</select>
 			</div>
@@ -101,6 +101,7 @@ type Pjson[T Variant] struct {
 type OptionFn func(p *Options)
 
 func New[T Variant](variants []T, options ...OptionFn) Pjson[T] <span class="cov8" title="1">{
+
         pj := Pjson[T]{
                 Options: Options{
                         VariantField: DefaultVariantField,
@@ -141,14 +142,9 @@ func (c Pjson[T]) UnmarshalArray(bytes []byte) (items []T, err error) <span clas
 func (c Pjson[T]) unmarshalObjectGjson(jRes gjson.Result) (T, error) <span class="cov8" title="1">{
 
         if !jRes.IsObject() </span><span class="cov8" title="1">{
-                jType := jRes.Type.String()
-                if jType == gjson.JSON.String() </span><span class="cov8" title="1">{
-                        if jRes.IsArray() </span><span class="cov8" title="1">{
-                                jType = "Array"
-                        }</span>
-                }
-                <span class="cov8" title="1">return c.Variants[0], fmt.Errorf("did not hold an Object, was %s", jType)</span>
-        }
+                return c.Variants[0], fmt.Errorf("did not hold an Object")
+        }</span>
+
         <span class="cov8" title="1">variantRes := jRes.Get(c.VariantField)
         if !variantRes.Exists() </span><span class="cov0" title="0">{
                 return c.Variants[0], fmt.Errorf("failed to find variant field '%s' in json object", c.VariantField)
