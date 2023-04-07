@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/byrnedo/pjson/pjson.go (87.0%)</option>
+				<option value="file0">github.com/byrnedo/pjson/pjson.go (82.8%)</option>
 				
 				</select>
 			</div>
@@ -81,121 +81,71 @@ import (
         "github.com/tidwall/sjson"
 )
 
-const (
-        DefaultVariantField = "type"
-)
-
 type Variant interface {
         Variant() string
 }
 
-type Options struct {
-        VariantField string
+type Discriminator interface {
+        Field() string
+        Variants() []Variant
+}
+type Tagged[T Discriminator] struct {
+        d     T
+        Value Variant
 }
 
-type Pjson[T Variant] struct {
-        Options
-        Variants []T
-}
-
-type OptionFn func(p *Options)
-
-func New[T Variant](variants []T, options ...OptionFn) Pjson[T] <span class="cov8" title="1">{
-
-        pj := Pjson[T]{
-                Options: Options{
-                        VariantField: DefaultVariantField,
-                },
-                Variants: variants,
-        }
-        for _, optFn := range options </span><span class="cov8" title="1">{
-                optFn(&amp;pj.Options)
+func (o Tagged[T]) MarshalJSON() ([]byte, error) <span class="cov8" title="1">{
+        if o.Value == nil </span><span class="cov0" title="0">{
+                return json.Marshal(o.Value)
         }</span>
-        <span class="cov8" title="1">return pj</span>
-}
+        <span class="cov8" title="1">variant := o.Value.Variant()
 
-func WithVariantField(name string) OptionFn <span class="cov8" title="1">{
-        return func(p *Options) </span><span class="cov8" title="1">{
-                p.VariantField = name
-        }</span>
-}
-
-func (c Pjson[T]) UnmarshalArray(bytes []byte) (items []T, err error) <span class="cov8" title="1">{
-
-        gj := gjson.ParseBytes(bytes)
-        if !gj.IsArray() </span><span class="cov8" title="1">{
-                return nil, fmt.Errorf("bytes did not hold an array")
-        }</span>
-        <span class="cov8" title="1">results := gj.Array()
-        for i, jRes := range results </span><span class="cov8" title="1">{
-
-                item, err := c.unmarshalObjectGjson(jRes)
-                if err != nil </span><span class="cov0" title="0">{
-                        return nil, fmt.Errorf("[%d]: %w", i, err)
-                }</span>
-                <span class="cov8" title="1">items = append(items, item)</span>
-
-        }
-        <span class="cov8" title="1">return</span>
-}
-
-func (c Pjson[T]) unmarshalObjectGjson(jRes gjson.Result) (T, error) <span class="cov8" title="1">{
-
-        if !jRes.IsObject() </span><span class="cov8" title="1">{
-                return c.Variants[0], fmt.Errorf("did not hold an Object")
-        }</span>
-
-        <span class="cov8" title="1">variantRes := jRes.Get(c.VariantField)
-        if !variantRes.Exists() </span><span class="cov0" title="0">{
-                return c.Variants[0], fmt.Errorf("failed to find variant field '%s' in json object", c.VariantField)
-        }</span>
-        <span class="cov8" title="1">variantValue := strings.TrimSpace(variantRes.String())
-        if variantValue == "" </span><span class="cov0" title="0">{
-                return c.Variants[0], fmt.Errorf("variant field '%s' was empty", c.VariantField)
-        }</span>
-
-        <span class="cov8" title="1">for _, obj := range c.Variants </span><span class="cov8" title="1">{
-                if obj.Variant() == variantValue </span><span class="cov8" title="1">{
-                        // TODO is there a way around using reflect?
-                        objT := reflect.TypeOf(obj)
-                        pv := reflect.New(objT)
-                        if err := json.Unmarshal([]byte(jRes.Raw), pv.Interface()); err != nil </span><span class="cov0" title="0">{
-                                return c.Variants[0], fmt.Errorf("failed to unmarshal variant '%s': %w", variantValue, err)
-                        }</span>
-                        <span class="cov8" title="1">return pv.Elem().Interface().(T), nil</span>
-                }
-        }
-
-        <span class="cov8" title="1">return c.Variants[0], fmt.Errorf("no variant matched type '%s'", variantValue)</span>
-}
-
-func (c Pjson[T]) UnmarshalObject(bytes []byte) (T, error) <span class="cov8" title="1">{
-        gj := gjson.ParseBytes(bytes)
-        return c.unmarshalObjectGjson(gj)
-}</span>
-
-func (c Pjson[T]) MarshalArray(items []T) (bytes []byte, err error) <span class="cov8" title="1">{
-        var singleObjBytes []string
-        for i, item := range items </span><span class="cov8" title="1">{
-                b, err := c.MarshalObject(item)
-                if err != nil </span><span class="cov0" title="0">{
-                        return nil, fmt.Errorf("failed to marshal items[%d]: %w", i, err)
-                }</span>
-                <span class="cov8" title="1">singleObjBytes = append(singleObjBytes, string(b))</span>
-        }
-        <span class="cov8" title="1">return []byte("[" + strings.Join(singleObjBytes, ",") + "]"), nil</span>
-}
-
-func (c Pjson[T]) MarshalObject(item T) (bytes []byte, err error) <span class="cov8" title="1">{
-
-        variant := item.Variant()
-
-        b, err := json.Marshal(item)
+        b, err := json.Marshal(o.Value)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
 
-        <span class="cov8" title="1">return sjson.SetBytes(b, c.VariantField, variant)</span>
+        <span class="cov8" title="1">return sjson.SetBytes(b, o.d.Field(), variant)</span>
+}
+func (o *Tagged[T]) UnmarshalJSON(bytes []byte) error <span class="cov8" title="1">{
+
+        jRes := gjson.ParseBytes(bytes)
+
+        variants := o.d.Variants()
+        if !jRes.IsObject() </span><span class="cov8" title="1">{
+                return fmt.Errorf("did not hold an Object")
+        }</span>
+
+        <span class="cov8" title="1">variantRes := jRes.Get(o.d.Field())
+        if !variantRes.Exists() </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to find variant field '%s' in json object", o.d.Field())
+        }</span>
+        <span class="cov8" title="1">variantValue := strings.TrimSpace(variantRes.String())
+        if variantValue == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("variant field '%s' was empty", o.d.Field())
+        }</span>
+
+        <span class="cov8" title="1">for _, obj := range variants </span><span class="cov8" title="1">{
+                if obj.Variant() != variantValue </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">t := reflect.TypeOf(obj)
+                dest := obj
+                // a pointer works just fine, but if it's not we need to get one
+                if t.Kind() != reflect.Pointer </span><span class="cov8" title="1">{
+                        dest = reflect.New(t).Interface().(Variant)
+                }</span>
+
+                <span class="cov8" title="1">if err := json.Unmarshal([]byte(jRes.Raw), &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to unmarshal variant '%s': %w", variantValue, err)
+                }</span>
+
+                <span class="cov8" title="1">o.Value = dest
+                return nil</span>
+        }
+
+        <span class="cov8" title="1">return fmt.Errorf("no variant matched type '%s'", variantValue)</span>
 }
 </pre>
 		
