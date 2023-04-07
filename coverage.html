@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/byrnedo/pjson/pjson.go (87.1%)</option>
+				<option value="file0">github.com/byrnedo/pjson/pjson.go (86.2%)</option>
 				
 				</select>
 			</div>
@@ -74,11 +74,9 @@
 import (
         "encoding/json"
         "fmt"
-        "reflect"
-        "strings"
-
         "github.com/tidwall/gjson"
         "github.com/tidwall/sjson"
+        "reflect"
 )
 
 type Variant interface {
@@ -115,7 +113,6 @@ func (o *Tagged[T]) UnmarshalJSON(bytes []byte) error <span class="cov8" title="
 
         <span class="cov8" title="1">jRes := gjson.ParseBytes(bytes)
 
-        variants := o.d.Variants()
         if !jRes.IsObject() </span><span class="cov8" title="1">{
                 return fmt.Errorf("did not hold an Object")
         }</span>
@@ -124,28 +121,27 @@ func (o *Tagged[T]) UnmarshalJSON(bytes []byte) error <span class="cov8" title="
         if !variantRes.Exists() </span><span class="cov0" title="0">{
                 return fmt.Errorf("failed to find variant field '%s' in json object", o.d.Field())
         }</span>
-        <span class="cov8" title="1">variantValue := strings.TrimSpace(variantRes.String())
+        <span class="cov8" title="1">variantValue := variantRes.String()
         if variantValue == "" </span><span class="cov0" title="0">{
                 return fmt.Errorf("variant field '%s' was empty", o.d.Field())
         }</span>
 
-        <span class="cov8" title="1">for _, obj := range variants </span><span class="cov8" title="1">{
+        <span class="cov8" title="1">for _, obj := range o.d.Variants() </span><span class="cov8" title="1">{
                 if obj.Variant() != variantValue </span><span class="cov8" title="1">{
                         continue</span>
                 }
 
                 <span class="cov8" title="1">t := reflect.TypeOf(obj)
-                dest := obj
                 // a pointer works just fine, but if it's not we need to get one
                 if t.Kind() != reflect.Pointer </span><span class="cov8" title="1">{
-                        dest = reflect.New(t).Interface().(Variant)
+                        obj = reflect.New(t).Interface().(Variant)
                 }</span>
 
-                <span class="cov8" title="1">if err := json.Unmarshal([]byte(jRes.Raw), &amp;dest); err != nil </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if err := json.Unmarshal([]byte(jRes.Raw), &amp;obj); err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("failed to unmarshal variant '%s': %w", variantValue, err)
                 }</span>
 
-                <span class="cov8" title="1">o.Value = dest
+                <span class="cov8" title="1">o.Value = obj
                 return nil</span>
         }
 
