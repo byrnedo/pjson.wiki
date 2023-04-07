@@ -55,7 +55,7 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/byrnedo/pjson/pjson.go (82.8%)</option>
+				<option value="file0">github.com/byrnedo/pjson/pjson.go (87.1%)</option>
 				
 				</select>
 			</div>
@@ -95,7 +95,7 @@ type Tagged[T Discriminator] struct {
 }
 
 func (o Tagged[T]) MarshalJSON() ([]byte, error) <span class="cov8" title="1">{
-        if o.Value == nil </span><span class="cov0" title="0">{
+        if o.Value == nil </span><span class="cov8" title="1">{
                 return json.Marshal(o.Value)
         }</span>
         <span class="cov8" title="1">variant := o.Value.Variant()
@@ -109,7 +109,11 @@ func (o Tagged[T]) MarshalJSON() ([]byte, error) <span class="cov8" title="1">{
 }
 func (o *Tagged[T]) UnmarshalJSON(bytes []byte) error <span class="cov8" title="1">{
 
-        jRes := gjson.ParseBytes(bytes)
+        if len(bytes) == 0 || string(bytes) == "null" </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">jRes := gjson.ParseBytes(bytes)
 
         variants := o.d.Variants()
         if !jRes.IsObject() </span><span class="cov8" title="1">{
